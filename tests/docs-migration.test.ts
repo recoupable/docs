@@ -49,6 +49,15 @@ test('multipart request rendering handles individual files and file arrays witho
  }
 });
 
+test('the ingestion GET example uses a complete job query', () => {
+ const spec = specs['ingestion.json'];
+ const endpoint = '/api/ingestion';
+ const operation = spec.paths[endpoint].get;
+ const curl = buildCurl({ method: 'GET', endpoint, operation, spec });
+ expect(curl).toContain(endpoint + '?job_id=' + 'a'.repeat(64));
+ expect(curl).not.toContain('action=');
+});
+
 test('request examples replace path values, encode required query values, and respect authentication',()=>{
  const spec={servers:[{url:'https://api.recoupable.dev'}],components:{securitySchemes:{token:{type:'http',scheme:'bearer'}}}};
  const operation={security:[{token:[]}],parameters:[{name:'q',in:'query',required:true,example:'song & artist'},{name:'optional',in:'query',required:false}]};

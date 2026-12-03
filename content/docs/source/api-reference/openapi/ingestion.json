@@ -16,7 +16,7 @@
         "summary": "Read an ingestion result",
         "operationId": "readIngestion",
         "x-recoup-availability": "pending",
-        "description": "Pending hosted enablement. Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached.",
+        "description": "Pending hosted enablement. Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached. The x-recoup-query-schema describes complete valid parameter combinations, including action-specific page sizes.",
         "security": [
           {
             "apiKeyAuth": []
@@ -209,6 +209,27 @@
               }
             }
           }
+        },
+        "x-recoup-query-schema": {
+          "examples": [
+            {
+              "job_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ],
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/JobQuery"
+            },
+            {
+              "$ref": "#/components/schemas/Datasets"
+            },
+            {
+              "$ref": "#/components/schemas/Imports"
+            },
+            {
+              "$ref": "#/components/schemas/Records"
+            }
+          ]
         }
       },
       "post": {
@@ -498,7 +519,50 @@
             ]
           }
         ],
-        "description": "Select exactly one source heading or literal constant. Field names and mapped source headings are unique. Decimal and thousands separators must differ."
+        "description": "Select exactly one source heading or literal constant. Field names and mapped source headings are unique. Decimal and thousands separators must differ.",
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "thousands_separator": {
+                  "const": "."
+                }
+              },
+              "required": [
+                "thousands_separator"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decimal_separator": {
+                  "const": ","
+                }
+              },
+              "required": [
+                "decimal_separator"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "thousands_separator": {
+                  "const": ","
+                }
+              },
+              "required": [
+                "thousands_separator"
+              ]
+            },
+            "then": {
+              "properties": {
+                "decimal_separator": {
+                  "const": "."
+                }
+              }
+            }
+          }
+        ]
       },
       "TotalCheck": {
         "type": "object",
@@ -540,8 +604,8 @@
         "properties": {
           "cell": {
             "type": "string",
-            "description": "A literal workbook cell address such as B2.",
-            "pattern": "^[A-Z]{1,2}[1-9]\\d{0,6}$"
+            "description": "A literal workbook cell address within the first 100 columns (A through CV) and rows 1 through 1048576.",
+            "pattern": "^(?:[A-Z]|[AB][A-Z]|C[A-V])(?:[1-9][0-9]{0,5}|10(?:[0-3][0-9]{4}|4(?:[0-7][0-9]{3}|8(?:[0-4][0-9]{2}|5(?:[0-6][0-9]|7[0-6])))))$"
           },
           "field": {
             "type": "string",
@@ -750,7 +814,18 @@
                 },
                 "minItems": 1,
                 "maxItems": 100,
-                "description": "Names must be unique. At least one data sheet is required. At most 100 controls are allowed across the complete contract."
+                "description": "The engine checks unique sheet names and enforces a combined maximum of 100 inline and cell-based checks across the contract.",
+                "contains": {
+                  "type": "object",
+                  "properties": {
+                    "role": {
+                      "const": "data"
+                    }
+                  },
+                  "required": [
+                    "role"
+                  ]
+                }
               }
             },
             "required": [
@@ -931,7 +1006,8 @@
           "dataset_id": [
             "organization_id"
           ]
-        }
+        },
+        "description": "Describes an admitted job. The worker checks source compatibility after submission. Workbook mode requires an XLSX source and the PDF reader requires text_table. An incompatible source can receive a job ID and then a rejected result."
       },
       "Read": {
         "type": "object",
@@ -1155,7 +1231,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "pattern": "^[a-f0-9]{64}$"
           },
           "issue_count": {
             "type": "integer"
@@ -1365,6 +1442,31 @@
             "type": "string"
           }
         }
+      },
+      "JobQuery": {
+        "type": "object",
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "bronze",
+              "silver",
+              "gold"
+            ]
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "additionalProperties": false
       }
     }
   }
