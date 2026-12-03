@@ -1142,6 +1142,11 @@
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
           },
+          "contract_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field."
+          },
           "silver_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"

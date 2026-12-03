@@ -38748,7 +38748,7 @@ The pending workbook option assigns every sheet its own role. Data sheets may re
 }
 ```
 
-Use this option with an XLSX source after the compatible engine ships. A single-sheet contract can continue selecting one worksheet by name. An import with an unresolved control difference has no deliverable output.
+Use this option with an XLSX source after the compatible engine ships. A single-sheet contract can continue selecting one worksheet by name. Use a literal numeric total for each control. A formula cell requires review. If a control filters by a unit or currency, it checks only the rows that match. Declare a check for every population whose total you need to verify. An import with an unresolved control difference has no deliverable output.
 
 ## Review and deliver
 
@@ -39230,6 +39230,11 @@ This operation requires one of the security alternatives in the specification be
           "source_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "contract_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field."
           },
           "silver_sha256": {
             "type": "string",
@@ -39959,6 +39964,8 @@ Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an or
 
 A `stage` query selects the captured original (`bronze`), mapped source records (`silver`) or accepted output (`gold`). Monetary decimals and identifiers in gold stay strings so a client can preserve subcent precision and leading zeros. Gold is available for ready jobs.
 
+For a completed version 2 workbook, retain `source_sha256`, `contract_sha256` and `engine_version` together. They identify which bytes, mapping and engine produced the result. A mapping edit changes the contract digest even if its author reuses the same version label.
+
 ## Browse organization datasets
 
 | Query action | Required parameters | Cursor for the next page |
@@ -40229,6 +40236,11 @@ This operation requires one of the security alternatives in the specification be
           "source_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$"
+          },
+          "contract_sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field."
           },
           "silver_sha256": {
             "type": "string",

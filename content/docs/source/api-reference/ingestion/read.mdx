@@ -18,6 +18,8 @@ Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an or
 
 A `stage` query selects the captured original (`bronze`), mapped source records (`silver`) or accepted output (`gold`). Monetary decimals and identifiers in gold stay strings so a client can preserve subcent precision and leading zeros. Gold is available for ready jobs.
 
+For a completed version 2 workbook, retain `source_sha256`, `contract_sha256` and `engine_version` together. They identify which bytes, mapping and engine produced the result. A mapping edit changes the contract digest even if its author reuses the same version label.
+
 ## Browse organization datasets
 
 | Query action | Required parameters | Cursor for the next page |
