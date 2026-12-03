@@ -39315,7 +39315,34 @@ This operation requires one of the security alternatives in the specification be
           "rows_output": {
             "type": "integer"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "engine_version": {
+                  "const": "2"
+                },
+                "status": {
+                  "enum": [
+                    "ready",
+                    "held",
+                    "rejected"
+                  ]
+                }
+              },
+              "required": [
+                "engine_version",
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "contract_sha256"
+              ]
+            }
+          }
+        ]
       },
       "ArtifactResult": {
         "type": "object",
@@ -40397,7 +40424,34 @@ This operation requires one of the security alternatives in the specification be
           "rows_output": {
             "type": "integer"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "engine_version": {
+                  "const": "2"
+                },
+                "status": {
+                  "enum": [
+                    "ready",
+                    "held",
+                    "rejected"
+                  ]
+                }
+              },
+              "required": [
+                "engine_version",
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "contract_sha256"
+              ]
+            }
+          }
+        ]
       },
       "ArtifactResult": {
         "type": "object",

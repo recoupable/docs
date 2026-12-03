@@ -1301,7 +1301,34 @@
           "rows_output": {
             "type": "integer"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "engine_version": {
+                  "const": "2"
+                },
+                "status": {
+                  "enum": [
+                    "ready",
+                    "held",
+                    "rejected"
+                  ]
+                }
+              },
+              "required": [
+                "engine_version",
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "contract_sha256"
+              ]
+            }
+          }
+        ]
       },
       "ArtifactResult": {
         "type": "object",
