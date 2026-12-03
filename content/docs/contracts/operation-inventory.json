@@ -1654,17 +1654,17 @@
       "method": "GET",
       "path": "/api/ingestion",
       "implementation": "app/api/ingestion/route.ts",
-      "documentation": null,
+      "documentation": "content/docs/source/api-reference/openapi/ingestion.json",
       "classification": "pending",
-      "reason": "Needs owning-route disposition."
+      "reason": "The authenticated interface is implemented. Hosted HTTP and MCP qualification and activation are pending."
     },
     {
       "method": "POST",
       "path": "/api/ingestion",
       "implementation": "app/api/ingestion/route.ts",
-      "documentation": null,
+      "documentation": "content/docs/source/api-reference/openapi/ingestion.json",
       "classification": "pending",
-      "reason": "Needs owning-route disposition."
+      "reason": "The authenticated interface is implemented. Hosted HTTP and MCP qualification and activation are pending."
     },
     {
       "method": "GET",
@@ -3847,6 +3847,7 @@
     "content/docs/source/api-reference/openapi/applications.json": "07cf7c630ca81816d73e9198b863dc0a9c8e987f4e0794375951ead06e498ad6",
     "content/docs/source/api-reference/openapi/content.json": "61b972a3cbd4821e349a4fdbc678f26839c866ae692982fe357b3d54dc8ea288",
     "content/docs/source/api-reference/openapi/context.json": "10b243ab1098a7428fb935dfb0780ff0f9a1c8885b96feda8e453acff4a1df17",
+    "content/docs/source/api-reference/openapi/ingestion.json": "43a8f71831cd3d360349729d634acbcdadb79f549afae3a842d2398aa166fa23",
     "content/docs/source/api-reference/openapi/players.json": "4a4c90583fe1de6487444581b293a32b1cc04622fc929965ab90f365feb8bc94",
     "content/docs/source/api-reference/openapi/projects.json": "b059cf8baa83a7f73a3c15db19f54fa56e46a3840e91bd42979b83550f543ace",
     "content/docs/source/api-reference/openapi/releases.json": "0e1239e256b2c1f8f189d81e013f942518619a24214b7c2b7f99baad15de7d3c",

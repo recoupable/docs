@@ -12,7 +12,7 @@ Recoup is an AI agent platform for the music industry. The authenticated API liv
 - [llms.txt](https://docs.recoupable.dev/llms.txt): the maintained index of guides and operations.
 - [llms-full.txt](https://docs.recoupable.dev/llms-full.txt): every page as one text file.
 - Any page as Markdown: append `.md` to its URL, or send `Accept: text/markdown`.
-- OpenAPI 3.1 specifications, one per domain: `https://docs.recoupable.dev/spec/<name>.json` (`accounts`, `ai`, `applications`, `content`, `context`, `players`, `projects`, `releases`, `research`, `sandbox`, `sessions`, `social`, `templates`, `uploads`).
+- OpenAPI 3.1 specifications, one per domain: `https://docs.recoupable.dev/spec/<name>.json` (`accounts`, `ai`, `applications`, `content`, `context`, `ingestion`, `players`, `projects`, `releases`, `research`, `sandbox`, `sessions`, `social`, `templates`, `uploads`).
 - Docs MCP server: `https://docs.recoupable.dev/mcp` with `search_docs` and `read_page`.
 
 Each operation page states its authentication, availability and cost. Trust the page and its specification over this summary.

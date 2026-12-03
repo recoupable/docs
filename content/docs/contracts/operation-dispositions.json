@@ -262,5 +262,13 @@
   "POST /api/music/stem-separation": {
     "classification": "retired",
     "reason": "Unimplemented REST path retired from callable specification under https://github.com/recoupable/mono/issues/327. No hosted stem-separation replacement is established; new song generation is not separation. Specialized product outcomes remain with that existing tracker; retirement of this reference does not cancel them. Current generic generation owner: app#1992 / api#848."
+  },
+  "GET /api/ingestion": {
+    "classification": "pending",
+    "reason": "The authenticated interface is implemented. Hosted HTTP and MCP qualification and activation are pending."
+  },
+  "POST /api/ingestion": {
+    "classification": "pending",
+    "reason": "The authenticated interface is implemented. Hosted HTTP and MCP qualification and activation are pending."
   }
 }
