@@ -40,7 +40,9 @@ export function buildCurl({method,endpoint,spec,operation,pathItem={}}:{method:s
  const route=endpoint.replace(/\{([^}]+)\}/g,(_match,name)=>`YOUR_${name.replace(/([a-z])([A-Z])/g,'$1_$2').toUpperCase()}`);
  const query=new URLSearchParams();
  const queryExample = operation['x-recoup-query-schema']?.examples?.[0] ?? {};
- for (const [name, value] of Object.entries(queryExample)) query.set(name, String(value));
+ for (const [name, value] of Object.entries(queryExample)) {
+  query.set(name, value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value));
+ }
  for(const parameter of parameters.filter(parameter=>parameter.in==='query'&&parameter.required)) {
   if (query.has(parameter.name)) continue;
   const value=parameter.example??parameter.schema?.example??parameter.schema?.default??`YOUR_${parameter.name.toUpperCase()}`;

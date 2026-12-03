@@ -56,6 +56,9 @@ test('the ingestion GET example uses a complete job query', () => {
  const curl = buildCurl({ method: 'GET', endpoint, operation, spec });
  expect(curl).toContain(endpoint + '?job_id=' + 'a'.repeat(64));
  expect(curl).not.toContain('action=');
+ const structured = buildCurl({ method: 'GET', endpoint: '/example', spec: {},
+  operation: { 'x-recoup-query-schema': { examples: [{ ids: [1, 2], filter: { active: true } }] } } });
+ expect(structured).toContain('ids=%5B1%2C2%5D&filter=%7B%22active%22%3Atrue%7D');
 });
 
 test('request examples replace path values, encode required query values, and respect authentication',()=>{
