@@ -1,0 +1,31 @@
+---
+title: "Read an ingestion result"
+openapi: "/api-reference/openapi/ingestion.json GET /api/ingestion"
+---
+
+<Info>
+Hosted ingestion is pending qualification. While disabled, the route returns HTTP 404 with `Ingestion unavailable`.
+</Info>
+
+Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an organization-scoped job. Omit the `action` parameter when reading a job or artifact. Responses are private and uncached.
+
+| State | What you can read |
+| --- | --- |
+| `queued` | The job is awaiting completion. The original becomes available after capture. |
+| `ready` | Validation passed. Read the row counts, controls, digests and normalized records. |
+| `held` | Review the recorded issues and mapped data. Supply a new idempotency key to submit a corrected contract. |
+| `rejected` | The reader or an input limit prevented processing. Inspect the recorded reason and original. |
+
+A `stage` query selects the captured original (`bronze`), mapped source records (`silver`) or accepted output (`gold`). Monetary decimals and identifiers in gold stay strings so a client can preserve subcent precision and leading zeros. Gold is available for ready jobs.
+
+For a completed version 2 workbook, retain `source_sha256`, `contract_sha256` and `engine_version` together. They identify which bytes, mapping and engine produced the result. A mapping edit changes the contract digest even if its author reuses the same version label.
+
+## Browse organization datasets
+
+| Query action | Required parameters | Cursor for the next page |
+| --- | --- | --- |
+| `datasets` | `organization_id` | Pass the returned `next_after` as `after`. |
+| `imports` | `organization_id`, `dataset_id` | Pass `next_after` as `after`. |
+| `records` | `organization_id`, `dataset_id`, `job_id` | Pass `next_after` as `after_row`. |
+
+A null cursor marks the end. Records are tied to one import version. Reading different versions and combining their records can count the same underlying activity twice. See [process private data](/api-reference/ingestion/operate) for creation and explicit delivery.

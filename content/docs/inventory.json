@@ -1,13 +1,14 @@
 {
-  "navigationPages": 245,
+  "navigationPages": 247,
   "guidePages": 25,
-  "apiPages": 220,
+  "apiPages": 222,
   "specifications": [
     "accounts.json",
     "ai.json",
     "applications.json",
     "content.json",
     "context.json",
+    "ingestion.json",
     "players.json",
     "projects.json",
     "releases.json",
