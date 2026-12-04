@@ -159,7 +159,7 @@
             }
           },
           "404": {
-            "description": "Ingestion is disabled, or the scoped job could not be found.",
+            "description": "The scoped job or artifact could not be found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -374,7 +374,7 @@
             }
           },
           "404": {
-            "description": "Ingestion is disabled, or the scoped job could not be found.",
+            "description": "The scoped job or artifact could not be found.",
             "content": {
               "application/json": {
                 "schema": {
