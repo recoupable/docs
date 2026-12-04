@@ -4,7 +4,7 @@ openapi: "/api-reference/openapi/ingestion.json POST /api/ingestion"
 ---
 
 <Info>
-Hosted intake is pending qualification. A deployment with intake disabled returns HTTP 404 and the message `Ingestion unavailable`. Once enabled, this endpoint requires an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
+Data ingestion is available on the Recoup production API. Use an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
 </Info>
 
 ## Submit an import
@@ -17,7 +17,7 @@ CSV, TSV, JSON and JSONL accept explicit mappings. XLSX supports sheet selection
 
 ## Account for a whole workbook
 
-The pending workbook option assigns every sheet its own role. Data sheets may rename headings into the common field vocabulary. Control sheets supply independently reported totals. Document the reason for ignoring an instructions sheet. This example checks a workbook whose East and West warehouses both contribute to the quantity in Summary cell B2.
+The workbook option assigns every sheet its own role. Data sheets may rename headings into the common field vocabulary. Control sheets supply independently reported totals. Document the reason for ignoring an instructions sheet. This example checks a workbook whose East and West warehouses both contribute to the quantity in Summary cell B2.
 
 ```json
 {

@@ -38713,10 +38713,10 @@ This operation requires one of the security alternatives in the specification be
 
 Source: https://docs.recoupable.dev/api-reference/ingestion/operate
 
-Pending hosted enablement. Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output.
+Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output.
 
 > **Info**
-> Hosted intake is pending qualification. A deployment with intake disabled returns HTTP 404 and the message `Ingestion unavailable`. Once enabled, this endpoint requires an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
+> Data ingestion is available on the Recoup production API. Use an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
 
 ## Submit an import
 
@@ -38728,7 +38728,7 @@ CSV, TSV, JSON and JSONL accept explicit mappings. XLSX supports sheet selection
 
 ## Account for a whole workbook
 
-The pending workbook option assigns every sheet its own role. Data sheets may rename headings into the common field vocabulary. Control sheets supply independently reported totals. Document the reason for ignoring an instructions sheet. This example checks a workbook whose East and West warehouses both contribute to the quantity in Summary cell B2.
+The workbook option assigns every sheet its own role. Data sheets may rename headings into the common field vocabulary. Control sheets supply independently reported totals. Document the reason for ignoring an instructions sheet. This example checks a workbook whose East and West warehouses both contribute to the quantity in Summary cell B2.
 
 ```json
 {
@@ -38774,7 +38774,7 @@ This operation requires one of the security alternatives in the specification be
   "info": {
     "title": "Recoup API - Data ingestion",
     "version": "1.0.0",
-    "description": "Private, versioned data ingestion. Hosted activation is pending."
+    "description": "Private, versioned data ingestion."
   },
   "servers": [
     {
@@ -38786,8 +38786,7 @@ This operation requires one of the security alternatives in the specification be
       "post": {
         "summary": "Process private data",
         "operationId": "operateIngestion",
-        "x-recoup-availability": "pending",
-        "description": "Pending hosted enablement. Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations when enabled. Delegated OAuth excludes this tool.",
+        "description": "Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations. Delegated OAuth excludes this tool.",
         "security": [
           {
             "apiKeyAuth": []
@@ -39641,7 +39640,7 @@ This operation requires one of the security alternatives in the specification be
               "sheets"
             ],
             "additionalProperties": false,
-            "description": "Pending package mode for XLSX. Assign each actual sheet an explicit role, with at least one data sheet. Use either this option or sheet."
+            "description": "Workbook package mode for XLSX. Assign each actual sheet an explicit role, with at least one data sheet. Use either this option or sheet."
           },
           "records_path": {
             "type": "array",
@@ -40031,10 +40030,7 @@ This operation requires one of the security alternatives in the specification be
 
 Source: https://docs.recoupable.dev/api-reference/ingestion/read
 
-Pending hosted enablement. Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached.
-
-> **Info**
-> Hosted ingestion is pending qualification. While disabled, the route returns HTTP 404 with `Ingestion unavailable`.
+Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached.
 
 Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an organization-scoped job. Omit the `action` parameter when reading a job or artifact. Responses are private and uncached.
 
@@ -40077,7 +40073,7 @@ This operation requires one of the security alternatives in the specification be
   "info": {
     "title": "Recoup API - Data ingestion",
     "version": "1.0.0",
-    "description": "Private, versioned data ingestion. Hosted activation is pending."
+    "description": "Private, versioned data ingestion."
   },
   "servers": [
     {
@@ -40089,8 +40085,7 @@ This operation requires one of the security alternatives in the specification be
       "get": {
         "summary": "Read an ingestion result",
         "operationId": "readIngestion",
-        "x-recoup-availability": "pending",
-        "description": "Pending hosted enablement. Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached. The x-recoup-query-schema describes complete valid parameter combinations, including action-specific page sizes.",
+        "description": "Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached. The x-recoup-query-schema describes complete valid parameter combinations, including action-specific page sizes.",
         "security": [
           {
             "apiKeyAuth": []

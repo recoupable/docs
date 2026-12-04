@@ -3,7 +3,7 @@
   "info": {
     "title": "Recoup API - Data ingestion",
     "version": "1.0.0",
-    "description": "Private, versioned data ingestion. Hosted activation is pending."
+    "description": "Private, versioned data ingestion."
   },
   "servers": [
     {
@@ -15,8 +15,7 @@
       "get": {
         "summary": "Read an ingestion result",
         "operationId": "readIngestion",
-        "x-recoup-availability": "pending",
-        "description": "Pending hosted enablement. Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached. The x-recoup-query-schema describes complete valid parameter combinations, including action-specific page sizes.",
+        "description": "Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached. The x-recoup-query-schema describes complete valid parameter combinations, including action-specific page sizes.",
         "security": [
           {
             "apiKeyAuth": []
@@ -235,8 +234,7 @@
       "post": {
         "summary": "Process private data",
         "operationId": "operateIngestion",
-        "x-recoup-availability": "pending",
-        "description": "Pending hosted enablement. Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations when enabled. Delegated OAuth excludes this tool.",
+        "description": "Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations. Delegated OAuth excludes this tool.",
         "security": [
           {
             "apiKeyAuth": []
@@ -832,7 +830,7 @@
               "sheets"
             ],
             "additionalProperties": false,
-            "description": "Pending package mode for XLSX. Assign each actual sheet an explicit role, with at least one data sheet. Use either this option or sheet."
+            "description": "Workbook package mode for XLSX. Assign each actual sheet an explicit role, with at least one data sheet. Use either this option or sheet."
           },
           "records_path": {
             "type": "array",

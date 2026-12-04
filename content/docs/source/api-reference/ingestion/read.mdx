@@ -3,10 +3,6 @@ title: "Read an ingestion result"
 openapi: "/api-reference/openapi/ingestion.json GET /api/ingestion"
 ---
 
-<Info>
-Hosted ingestion is pending qualification. While disabled, the route returns HTTP 404 with `Ingestion unavailable`.
-</Info>
-
 Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an organization-scoped job. Omit the `action` parameter when reading a job or artifact. Responses are private and uncached.
 
 | State | What you can read |
