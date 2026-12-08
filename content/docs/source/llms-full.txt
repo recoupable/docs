@@ -38709,22 +38709,120 @@ This operation requires one of the security alternatives in the specification be
 ```
 
 
-# Process private data
+# Import a file
+
+Source: https://docs.recoupable.dev/api-reference/ingestion/import-file
+
+Submit a private file, check the import, and retrieve the validated rows.
+
+Recoup turns a private file into rows you can validate and retrieve. You tell Recoup which columns to read, what type each value should be, and which totals to check.
+
+This example imports two inventory rows. It keeps SKU `001` as text and checks that the quantities add up to five. Use a [Recoup API key](https://docs.recoupable.dev/authentication) in the `RECOUP_API_KEY` environment variable.
+
+## 1. Submit the file
+
+Save the example as `import.json`. The `content_base64` value contains a sample CSV. The `contract` maps the CSV headers `SKU` and `Qty` to the output fields `sku` and `quantity`.
+
+```json
+{
+  "action": "create",
+  "idempotency_key": "inventory-example-v1",
+  "source": {
+    "kind": "inline",
+    "filename": "inventory.csv",
+    "format": "csv",
+    "content_base64": "U0tVLFF0eQowMDEsMgowMDIsMwo="
+  },
+  "contract": {
+    "version": "inventory-1",
+    "fields": [
+      { "name": "sku", "source": "SKU", "type": "string" },
+      { "name": "quantity", "source": "Qty", "type": "integer" }
+    ],
+    "business_keys": ["sku"],
+    "controls": [{ "field": "quantity", "expected": "5" }]
+  }
+}
+```
+
+```bash
+curl --fail-with-body https://api.recoupable.dev/api/ingestion \
+  -H "x-api-key: $RECOUP_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary @import.json
+```
+
+HTTP `202 Accepted` means Recoup accepted the job. Copy the returned `job_id`. If you retry the same request, keep the same `idempotency_key` to recover the same job. Use a new key when you change the file or the mapping.
+
+## 2. Check the job
+
+Set `JOB_ID` to the value from the response.
+
+```bash
+curl --fail-with-body "https://api.recoupable.dev/api/ingestion?job_id=$JOB_ID" \
+  -H "x-api-key: $RECOUP_API_KEY"
+```
+
+| Status | What to do |
+| --- | --- |
+| `queued` | Wait briefly and check again. |
+| `ready` | The declared checks passed. Read the validated rows. |
+| `held` | Read `issues`. Correct the data or mapping and submit with a new idempotency key. |
+| `rejected` | Read `issues` for the file, format, or limit that stopped the import. |
+
+## 3. Retrieve the validated rows
+
+When the job is `ready`, add `stage=gold` to the same request.
+
+```bash
+curl --fail-with-body "https://api.recoupable.dev/api/ingestion?job_id=$JOB_ID&stage=gold" \
+  -H "x-api-key: $RECOUP_API_KEY"
+```
+
+The output contains SKUs `001` and `002`, with quantities of 2 and 3. See [Read an ingestion result](https://docs.recoupable.dev/api-reference/ingestion/read) to fetch the original file or inspect rows before validation.
+
+## Use MCP
+
+With the standard authenticated Recoup MCP connection, call `ingestion` with the same JSON body from step 1. Then call the tool with these arguments to check the job and fetch its output.
+
+```json
+{ "action": "read", "job_id": "<JOB_ID>" }
+```
+
+```json
+{ "action": "artifact", "job_id": "<JOB_ID>", "stage": "gold" }
+```
+
+Use authenticated HTTP for large artifacts. The `ingestion` tool is unavailable through delegated OAuth connections.
+
+## Import your own file
+
+- Encode the file bytes as base64 and replace `content_base64`. Set `filename` and `format` to match.
+- Map the source columns in `contract.fields`. Use `string` for IDs with leading zeros and `decimal` for exact amounts.
+- To share the import with an organization, include its `organization_id` when you submit and on every later request or tool call. Use an account with access to the organization.
+
+See [Ingestion request reference](https://docs.recoupable.dev/api-reference/ingestion/operate) for supported formats, size limits, workbook imports, and delivery.
+
+
+# Ingestion request reference
 
 Source: https://docs.recoupable.dev/api-reference/ingestion/operate
 
 Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output.
 
-> **Info**
-> Data ingestion is available on the Recoup production API. Use an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
+Start with [Import a file](https://docs.recoupable.dev/api-reference/ingestion/import-file) for a complete example. This reference covers source formats, workbook rules, and delivery.
 
-## Submit an import
+## Source files and limits
 
-Supply original bytes as base64 or name a source connector configured for your scope. Give the transformation contract a version. Declare the fields to map, types, business keys and any independent checks. The request example imports two inventory rows. It preserves SKU `001` as text and checks that the two quantities sum to five.
+Send the original file as base64 or select a source connector configured for your account or organization. Give your mapping a version and list the output fields, their types, and any checks.
 
-Create returns HTTP 202 with a job ID. Repeating the same request with the same idempotency key recovers its existing job. Use a new key for different bytes or mapping rules. Private source bytes are limited to 2 MiB, JSON request bodies to 3 MiB, and data to 10,000 rows and 100 columns.
+| Format | How to specify the layout |
+| --- | --- |
+| CSV, TSV, JSON, JSONL | Map the source fields to your output fields. |
+| XLSX | Select one sheet or use workbook mode to assign a role to each sheet. |
+| PDF with selectable text | Specify the reviewed text layout and literal column separator. |
 
-CSV, TSV, JSON and JSONL accept explicit mappings. XLSX supports sheet selection. Native-text PDFs need a reviewed text layout and its literal separator. Read the resulting issues to identify files that need a different layout or exceed a reader’s limits.
+An inline file can be up to 2 MiB. The JSON request can be up to 3 MiB. Data is limited to 10,000 rows and 100 columns.
 
 ## Account for a whole workbook
 
@@ -38748,13 +38846,13 @@ The workbook option assigns every sheet its own role. Data sheets may rename hea
 }
 ```
 
-Use workbook mode with an XLSX source. A single-sheet contract can continue selecting one worksheet by name. Use a literal numeric total for each control. A formula cell requires review. If a control filters by a unit or currency, it checks only the rows that match. Declare a check for every population whose total you need to verify. An import with an unresolved control difference has no deliverable output.
+Use a literal numeric total in each control cell. Formula cells require review. A control filtered by unit or currency checks only the matching rows. Add one check for each group whose total matters. Recoup holds the job if a control total differs from the mapped rows.
 
-## Review and deliver
+## Deliver validated rows
 
-The `read` action returns the job state. `ready` means the declared checks passed. Choose controls appropriate to the business decision. A correct sum alone cannot verify the account or the underlying metric. Download large artifacts over authenticated HTTP.
+After reviewing a ready job, call `deliver` with the configured `destination_id`, the `job_id`, and the exact `gold_sha256` you reviewed. The destination write and delivery receipt commit together. For an organization job, include the original `organization_id`.
 
-Deliver a ready job by passing the configured `destination_id`, `job_id` and the exact `gold_sha256` you reviewed. A destination write and its receipt commit together. For organization jobs pass the same `organization_id` on every action. Authorized members can browse the organization’s versioned datasets and records through [read an ingestion result](https://docs.recoupable.dev/api-reference/ingestion/read).
+A ready status means the checks in your mapping passed. Review what the totals represent and which accounts or records they cover before delivery. See [Read an ingestion result](https://docs.recoupable.dev/api-reference/ingestion/read).
 
 ## POST /api/ingestion
 
@@ -40032,28 +40130,40 @@ Source: https://docs.recoupable.dev/api-reference/ingestion/read
 
 Omit action to read a job or stage. Use action only for datasets, imports or records. All responses are private and uncached.
 
-Read a job with `?job_id=<job_id>`. Add the original `organization_id` for an organization-scoped job. Omit the `action` parameter when reading a job or artifact. Responses are private and uncached.
+Use the job ID from your submission. For a walkthrough with HTTP and MCP examples, see [Import a file](https://docs.recoupable.dev/api-reference/ingestion/import-file).
 
-| State | What you can read |
+## Check the job status
+
+Send `GET /api/ingestion?job_id=<job_id>`. For an organization job, add the same `organization_id` you used to submit it. Job and artifact responses are private and uncached.
+
+| Status | What you can read |
 | --- | --- |
-| `queued` | The job is awaiting completion. The original becomes available after capture. |
-| `ready` | Validation passed. Read the row counts, controls, digests and normalized records. |
-| `held` | Review the recorded issues and mapped data. Supply a new idempotency key to submit a corrected contract. |
-| `rejected` | The reader or an input limit prevented processing. Inspect the recorded reason and original. |
+| `queued` | The job has yet to finish. The original file becomes available after Recoup stores it. |
+| `ready` | The declared checks passed. You can read row counts, check results, file hashes, and validated rows. |
+| `held` | Read the issues and mapped rows. Use a new idempotency key when you submit a correction. |
+| `rejected` | Read the reason processing stopped and inspect the original file if available. |
 
-A `stage` query selects the captured original (`bronze`), mapped source records (`silver`) or accepted output (`gold`). Monetary decimals and identifiers in gold stay strings so a client can preserve subcent precision and leading zeros. Gold is available for ready jobs.
+## Choose what to retrieve
 
-For a completed version 2 workbook, retain `source_sha256`, `contract_sha256` and `engine_version` together. They identify which bytes, mapping and engine produced the result. A mapping edit changes the contract digest even if its author reuses the same version label.
+Add `stage` to the GET request. Omit `action` when reading a job or artifact.
+
+| Stage | Contents |
+| --- | --- |
+| `bronze` | The original file. |
+| `silver` | The mapped source rows. Use these to investigate a held job. |
+| `gold` | The validated rows for a `ready` job. Monetary decimals and identifiers remain strings to preserve subcent precision and leading zeros. |
+
+For a completed version 2 workbook, save `source_sha256`, `contract_sha256`, and `engine_version`. These identify the file bytes, mapping, and engine that produced the output. Editing the mapping changes its hash even if you keep the same version label.
 
 ## Browse organization datasets
 
-| Query action | Required parameters | Cursor for the next page |
+| Query action | Required parameters | Next page |
 | --- | --- | --- |
-| `datasets` | `organization_id` | Pass the returned `next_after` as `after`. |
+| `datasets` | `organization_id` | Pass `next_after` as `after`. |
 | `imports` | `organization_id`, `dataset_id` | Pass `next_after` as `after`. |
 | `records` | `organization_id`, `dataset_id`, `job_id` | Pass `next_after` as `after_row`. |
 
-A null cursor marks the end. Records are tied to one import version. Reading different versions and combining their records can count the same underlying activity twice. See [process private data](https://docs.recoupable.dev/api-reference/ingestion/operate) for creation and explicit delivery.
+When `next_after` is null, you have reached the last page. Each job ID identifies one import version. Combining rows from multiple versions can count the same activity twice.
 
 ## GET /api/ingestion
 

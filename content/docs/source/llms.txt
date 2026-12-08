@@ -29,7 +29,7 @@ Use the public website tools to find music-business workflows, evaluate supplied
 - [Agent account access](https://docs.recoupable.dev/agents.md): Verified email onboarding and account recovery guidance.
 - [API catalog](https://recoupable.dev/.well-known/api-catalog): Machine-readable links to the website API and all platform specifications.
 - [Accounts and artists OpenAPI](https://docs.recoupable.dev/spec/accounts.json)
-- [Data ingestion](https://docs.recoupable.dev/api-reference/ingestion/operate.md) and [its OpenAPI contract](https://docs.recoupable.dev/spec/ingestion.json) describe private imports, scoped datasets and delivery.
+- [Import a file](https://docs.recoupable.dev/api-reference/ingestion/import-file.md) shows how to submit a private file and retrieve validated rows over HTTP or MCP. See the [ingestion OpenAPI contract](https://docs.recoupable.dev/spec/ingestion.json) for request and response schemas.
 - [AI OpenAPI](https://docs.recoupable.dev/spec/ai.json)
 - [Application proposal preflight](https://docs.recoupable.dev/api-reference/applications/validate-registration.md): Pending address validation; does not register or verify an application.
 - [Application preflight OpenAPI](https://docs.recoupable.dev/spec/applications.json)

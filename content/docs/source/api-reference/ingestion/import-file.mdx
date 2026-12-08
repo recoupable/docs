@@ -1,0 +1,92 @@
+---
+title: "Import a file"
+description: "Submit a private file, check the import, and retrieve the validated rows."
+---
+
+Recoup turns a private file into rows you can validate and retrieve. You tell Recoup which columns to read, what type each value should be, and which totals to check.
+
+This example imports two inventory rows. It keeps SKU `001` as text and checks that the quantities add up to five. Use a [Recoup API key](/authentication) in the `RECOUP_API_KEY` environment variable.
+
+## 1. Submit the file
+
+Save the example as `import.json`. The `content_base64` value contains a sample CSV. The `contract` maps the CSV headers `SKU` and `Qty` to the output fields `sku` and `quantity`.
+
+```json
+{
+  "action": "create",
+  "idempotency_key": "inventory-example-v1",
+  "source": {
+    "kind": "inline",
+    "filename": "inventory.csv",
+    "format": "csv",
+    "content_base64": "U0tVLFF0eQowMDEsMgowMDIsMwo="
+  },
+  "contract": {
+    "version": "inventory-1",
+    "fields": [
+      { "name": "sku", "source": "SKU", "type": "string" },
+      { "name": "quantity", "source": "Qty", "type": "integer" }
+    ],
+    "business_keys": ["sku"],
+    "controls": [{ "field": "quantity", "expected": "5" }]
+  }
+}
+```
+
+```bash
+curl --fail-with-body https://api.recoupable.dev/api/ingestion \
+  -H "x-api-key: $RECOUP_API_KEY" \
+  -H "Content-Type: application/json" \
+  --data-binary @import.json
+```
+
+HTTP `202 Accepted` means Recoup accepted the job. Copy the returned `job_id`. If you retry the same request, keep the same `idempotency_key` to recover the same job. Use a new key when you change the file or the mapping.
+
+## 2. Check the job
+
+Set `JOB_ID` to the value from the response.
+
+```bash
+curl --fail-with-body "https://api.recoupable.dev/api/ingestion?job_id=$JOB_ID" \
+  -H "x-api-key: $RECOUP_API_KEY"
+```
+
+| Status | What to do |
+| --- | --- |
+| `queued` | Wait briefly and check again. |
+| `ready` | The declared checks passed. Read the validated rows. |
+| `held` | Read `issues`. Correct the data or mapping and submit with a new idempotency key. |
+| `rejected` | Read `issues` for the file, format, or limit that stopped the import. |
+
+## 3. Retrieve the validated rows
+
+When the job is `ready`, add `stage=gold` to the same request.
+
+```bash
+curl --fail-with-body "https://api.recoupable.dev/api/ingestion?job_id=$JOB_ID&stage=gold" \
+  -H "x-api-key: $RECOUP_API_KEY"
+```
+
+The output contains SKUs `001` and `002`, with quantities of 2 and 3. See [Read an ingestion result](/api-reference/ingestion/read) to fetch the original file or inspect rows before validation.
+
+## Use MCP
+
+With the standard authenticated Recoup MCP connection, call `ingestion` with the same JSON body from step 1. Then call the tool with these arguments to check the job and fetch its output.
+
+```json
+{ "action": "read", "job_id": "<JOB_ID>" }
+```
+
+```json
+{ "action": "artifact", "job_id": "<JOB_ID>", "stage": "gold" }
+```
+
+Use authenticated HTTP for large artifacts. The `ingestion` tool is unavailable through delegated OAuth connections.
+
+## Import your own file
+
+- Encode the file bytes as base64 and replace `content_base64`. Set `filename` and `format` to match.
+- Map the source columns in `contract.fields`. Use `string` for IDs with leading zeros and `decimal` for exact amounts.
+- To share the import with an organization, include its `organization_id` when you submit and on every later request or tool call. Use an account with access to the organization.
+
+See [Ingestion request reference](/api-reference/ingestion/operate) for supported formats, size limits, workbook imports, and delivery.

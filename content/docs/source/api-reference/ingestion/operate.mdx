@@ -1,19 +1,21 @@
 ---
-title: "Process private data"
+title: "Ingestion request reference"
 openapi: "/api-reference/openapi/ingestion.json POST /api/ingestion"
 ---
 
-<Info>
-Data ingestion is available on the Recoup production API. Use an existing authenticated account. The standard authenticated MCP tool `ingestion` accepts the same action bodies. Delegated OAuth connections do not expose this tool.
-</Info>
+Start with [Import a file](/api-reference/ingestion/import-file) for a complete example. This reference covers source formats, workbook rules, and delivery.
 
-## Submit an import
+## Source files and limits
 
-Supply original bytes as base64 or name a source connector configured for your scope. Give the transformation contract a version. Declare the fields to map, types, business keys and any independent checks. The request example imports two inventory rows. It preserves SKU `001` as text and checks that the two quantities sum to five.
+Send the original file as base64 or select a source connector configured for your account or organization. Give your mapping a version and list the output fields, their types, and any checks.
 
-Create returns HTTP 202 with a job ID. Repeating the same request with the same idempotency key recovers its existing job. Use a new key for different bytes or mapping rules. Private source bytes are limited to 2 MiB, JSON request bodies to 3 MiB, and data to 10,000 rows and 100 columns.
+| Format | How to specify the layout |
+| --- | --- |
+| CSV, TSV, JSON, JSONL | Map the source fields to your output fields. |
+| XLSX | Select one sheet or use workbook mode to assign a role to each sheet. |
+| PDF with selectable text | Specify the reviewed text layout and literal column separator. |
 
-CSV, TSV, JSON and JSONL accept explicit mappings. XLSX supports sheet selection. Native-text PDFs need a reviewed text layout and its literal separator. Read the resulting issues to identify files that need a different layout or exceed a reader’s limits.
+An inline file can be up to 2 MiB. The JSON request can be up to 3 MiB. Data is limited to 10,000 rows and 100 columns.
 
 ## Account for a whole workbook
 
@@ -37,10 +39,10 @@ The workbook option assigns every sheet its own role. Data sheets may rename hea
 }
 ```
 
-Use workbook mode with an XLSX source. A single-sheet contract can continue selecting one worksheet by name. Use a literal numeric total for each control. A formula cell requires review. If a control filters by a unit or currency, it checks only the rows that match. Declare a check for every population whose total you need to verify. An import with an unresolved control difference has no deliverable output.
+Use a literal numeric total in each control cell. Formula cells require review. A control filtered by unit or currency checks only the matching rows. Add one check for each group whose total matters. Recoup holds the job if a control total differs from the mapped rows.
 
-## Review and deliver
+## Deliver validated rows
 
-The `read` action returns the job state. `ready` means the declared checks passed. Choose controls appropriate to the business decision. A correct sum alone cannot verify the account or the underlying metric. Download large artifacts over authenticated HTTP.
+After reviewing a ready job, call `deliver` with the configured `destination_id`, the `job_id`, and the exact `gold_sha256` you reviewed. The destination write and delivery receipt commit together. For an organization job, include the original `organization_id`.
 
-Deliver a ready job by passing the configured `destination_id`, `job_id` and the exact `gold_sha256` you reviewed. A destination write and its receipt commit together. For organization jobs pass the same `organization_id` on every action. Authorized members can browse the organization’s versioned datasets and records through [read an ingestion result](/api-reference/ingestion/read).
+A ready status means the checks in your mapping passed. Review what the totals represent and which accounts or records they cover before delivery. See [Read an ingestion result](/api-reference/ingestion/read).

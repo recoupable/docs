@@ -218,6 +218,7 @@
       {
         "group": "Data ingestion",
         "pages": [
+          "api-reference/ingestion/import-file",
           "api-reference/ingestion/operate",
           "api-reference/ingestion/read"
         ]
