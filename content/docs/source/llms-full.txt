@@ -38812,6 +38812,8 @@ Submit a versioned import, read private artifacts, browse organization datasets,
 
 Start with [Import a file](https://docs.recoupable.dev/api-reference/ingestion/import-file) for a complete example. This reference covers source formats, workbook rules, and delivery.
 
+For an organization job, include the same `organization_id` on every ingestion request or MCP tool call.
+
 ## Source files and limits
 
 Send the original file as base64 or select a source connector configured for your account or organization. Give your mapping a version and list the output fields, their types, and any checks.
@@ -38850,7 +38852,7 @@ Use a literal numeric total in each control cell. Formula cells require review. 
 
 ## Deliver validated rows
 
-After reviewing a ready job, call `deliver` with the configured `destination_id`, the `job_id`, and the exact `gold_sha256` you reviewed. The destination write and delivery receipt commit together. For an organization job, include the original `organization_id`.
+After reviewing a ready job, call `deliver` with the configured `destination_id`, the `job_id`, and the exact `gold_sha256` you reviewed. The destination write and delivery receipt commit together.
 
 A ready status means the checks in your mapping passed. Review what the totals represent and which accounts or records they cover before delivery. See [Read an ingestion result](https://docs.recoupable.dev/api-reference/ingestion/read).
 
