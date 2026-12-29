@@ -38817,6 +38817,8 @@ A warehouse file lists both **Ordered** and **Received**. Seven items were order
 
 Call `POST /api/ingestion` with your [normal API credentials](https://docs.recoupable.dev/authentication) or send the same arguments to the standard `ingestion` MCP tool. Delegated OAuth excludes this tool. For an organization, set the same top-level `organization_id` on every request. The service determines the acting account.
 
+An account's receipts stay private to that account. Organization receipts are shared within the selected organization. A different member with current access can reuse an approval, and the decision still names the original approver. A receipt ID alone grants no access.
+
 ## 1. Inspect the original
 
 In these JavaScript examples, `ingestion` is your authenticated HTTP or MCP caller. It takes the JSON request body and returns the parsed response. For an organization, set `scope` to an object containing `organization_id`.
@@ -38887,6 +38889,8 @@ Compare `verified.previous` with the current totals, controls and held rows. The
 
 Each of `questions`, `issues`, `drift` and `dispositions` shows at most 50 entries. Check `question_count`, `issue_count` and `drift_count` for the totals and `dispositions_truncated` for the number omitted. Held rows appear first. A proposal can include up to 100 tables, 100 field matches and 100 controls. Each table samples up to five rows, with cells clipped at 200 Unicode code points.
 
+Each stored review record has a 2 MiB limit. Allow space for the target, compiled contract and evidence together. Large allowed-value lists can exceed this limit even when each field fits.
+
 For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a literal value shared by all rows, supply `constant` with an independent `evidence_ref` and omit the source and aliases. A missing source and constant requests a name or alias match.
 
 For a one-sheet workbook, use `sheet` with the exact worksheet name and optional `header_row`. For multiple sheets, use `workbook` to [assign every sheet a role](https://docs.recoupable.dev/api-reference/ingestion/operate) and reconcile against independent control cells. Any extra worksheet requires review. Use account-specific controls or authorized identifier lists when assignments matter.
@@ -38904,7 +38908,7 @@ const accepted = await review({
 const result = await review({ operation: "replay", acceptance_id: accepted.acceptance_id })
 ```
 
-Retain the acceptance ID, actor, scope, version and contract digest. For another delivery, inspect it and pass the new `source_id` to `replay` with the same acceptance ID. The engine reuses the frozen contract without a model. If the layout changes, review the reported `drift` and `questions`. Revise from the held replay's `run_id` using its returned target. Earlier approvals stay intact.
+Retain the acceptance ID, actor, scope, version and contract digest. For another delivery, inspect it and pass the new `source_id` to `replay` with the same acceptance ID. The engine reuses the frozen contract without a model. If the layout changes, review the reported `drift` and `questions`. Even with identical headings, check `issues`, `controls` and `dispositions` for invalid values or failed totals. Revise from the held replay's `run_id` using its returned target. Earlier approvals stay intact.
 
 ## 5. Import separately
 
@@ -40112,6 +40116,7 @@ This operation requires one of the security alternatives in the specification be
                 "$ref": "#/components/schemas/MappingTarget"
               },
               "contract": {
+                "description": "Every replay and every eligible dry run returns the exact contract object. A dry run can return null when the proposal could not compile.",
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/Contract"
@@ -40202,6 +40207,7 @@ This operation requires one of the security alternatives in the specification be
               },
               "dispositions": {
                 "type": "array",
+                "description": "Held rows appear first. The limit applies after ordering.",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -40835,7 +40841,8 @@ This operation requires one of the security alternatives in the specification be
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "maxLength": 200
                   },
                   "maxItems": 100
                 },
