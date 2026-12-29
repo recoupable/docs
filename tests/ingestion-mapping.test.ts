@@ -1,0 +1,43 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "vitest";
+
+const source = (path: string) => readFileSync("content/docs/source/" + path, "utf8");
+const spec = JSON.parse(source("api-reference/openapi/ingestion.json"));
+const post = spec.paths["/api/ingestion"].post;
+const schemas = spec.components.schemas;
+const guide = "api-reference/ingestion/review-mapping";
+
+test("marks review as pending without changing existing ingestion availability", () => {
+  expect(post["x-recoup-availability"]).toBeUndefined();
+  expect(schemas.Mapping["x-recoup-availability"]).toBe("pending");
+  expect(schemas.ReviewedSource["x-recoup-availability"]).toBe("pending");
+  expect(schemas.Field.properties.allowed_values["x-recoup-availability"]).toBe("pending");
+  expect(post.requestBody.content["application/json"].schema.oneOf).toContainEqual({
+    $ref: "#/components/schemas/Mapping",
+  });
+  expect(post.responses["200"].content["application/json"].schema.oneOf).toContainEqual({
+    $ref: "#/components/schemas/MappingResult",
+  });
+  const operations = schemas.Mapping.properties.request.oneOf.map(
+    (variant: { properties: { operation: { const: string } } }) => variant.properties.operation.const,
+  );
+  expect(operations).toEqual(["inspect", "propose", "dry_run", "revise", "accept", "replay"]);
+  expect(JSON.stringify(schemas.Mapping)).not.toMatch(/account_id|policy_id|"actor"/);
+  expect(schemas.Mapping.additionalProperties).toBe(false);
+  expect(schemas.Mapping.properties.request.oneOf.every(
+    (variant: { additionalProperties: boolean }) => variant.additionalProperties === false,
+  )).toBe(true);
+});
+
+test("agents can discover the pending review guide and verify its sample totals", () => {
+  for (const file of ["docs.json", "skill.md", "llms.txt", "api-reference/ingestion/operate.mdx"])
+    expect(source(file)).toContain(guide);
+  const text = source(guide + ".mdx");
+  expect(text).toContain("Pending");
+  for (const op of ["inspect", "propose", "dry_run", "revise", "accept", "replay"])
+    expect(text).toContain('operation: "' + op + '"');
+  const encoded = text.match(/content_base64: "([^"]+)"/)?.[1];
+  const rows = Buffer.from(encoded!, "base64").toString().trim().split("\n").slice(1);
+  expect(rows.reduce((n, row) => n + Number(row.split(",")[1]), 0)).toBe(7);
+  expect(rows.reduce((n, row) => n + Number(row.split(",")[2]), 0)).toBe(5);
+});

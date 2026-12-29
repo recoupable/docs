@@ -28,6 +28,8 @@ Add `stage` to the GET request. Omit `action` when reading a job or artifact.
 
 For a completed version 2 workbook, save `source_sha256`, `contract_sha256`, and `engine_version`. These identify the file bytes, mapping, and engine that produced the output. Editing the mapping changes its hash even if you keep the same version label.
 
+The pending [mapping review flow](/api-reference/ingestion/review-mapping) also includes the contract digest for completed reviewed-source imports. Use the original job ID to inspect a held import and preserve its receipt when you submit a correction.
+
 ## Browse organization datasets
 
 | Query action | Required parameters | Next page |

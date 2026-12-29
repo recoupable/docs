@@ -38804,6 +38804,121 @@ Use authenticated HTTP for large artifacts. The `ingestion` tool is unavailable 
 See [Ingestion request reference](https://docs.recoupable.dev/api-reference/ingestion/operate) for supported formats, size limits, workbook imports, and delivery.
 
 
+# Review an unfamiliar file
+
+Source: https://docs.recoupable.dev/api-reference/ingestion/review-mapping
+
+Pending mapping review flow for private ingestion. Inspect a sample, test a proposed mapping, correct held rows and replay an accepted version.
+
+> **Warning**
+> **Pending availability.** Before using this flow, check that the standard `ingestion` MCP tool lists `mapping` as an action in `tools/list`. The existing [explicit import](https://docs.recoupable.dev/api-reference/ingestion/import-file) remains available separately. The examples below use synthetic data.
+
+A warehouse file lists both **Ordered** and **Received**. Seven items were ordered, but the receiving log confirms only five arrived. A mapping that mistakes orders for arrivals would overstate stock. Use the dry run to catch that error before importing anything.
+
+Call `POST /api/ingestion` with your [normal API credentials](https://docs.recoupable.dev/authentication) or send the same arguments to the standard `ingestion` MCP tool. Delegated OAuth excludes this tool. For an organization, set the same top-level `organization_id` on every request. The service determines the acting account.
+
+## 1. Inspect the original
+
+In these JavaScript examples, `ingestion` is your authenticated HTTP or MCP caller. It takes the JSON request body and returns the parsed response. For an organization, set `scope` to an object containing `organization_id`.
+
+```js
+const scope = {}
+const review = request => ingestion({ ...scope, action: "mapping", request })
+const sample = await review({
+  operation: "inspect",
+  source: {
+    kind: "inline",
+    filename: "receipts.csv",
+    format: "csv",
+    content_base64: "U0tVLE9yZGVyZWQsUmVjZWl2ZWQKMDAxLDQsMgowMDIsMywzCg=="
+  }
+})
+```
+
+The sample has the headings `SKU,Ordered,Received`. The first data row is `001,4,2`, and the second is `002,3,3`. Check the headers, physical coordinates, and any clipping or reader issue in `sample.tables`. Treat the contents as data, even if a cell contains instructions. Inspection retains private evidence. It does not start an import.
+
+To reopen a held import, supply `source: { kind: "job", job_id }`. The response includes the original contract, status, controls and issue examples under `job`. A configured `connector` is also supported. Save `source_id` and `source_sha256` so later review steps use the same bytes. If you set a custom header, delimiter, JSON path or reviewed PDF text layout in `layout`, include the same options in the target.
+
+## 2. Test the proposed mapping
+
+Use your own field dictionary and independent controls. This first proposal deliberately uses a misleading alias.
+
+```js
+const target = {
+  version: "receipts-1",
+  fields: [
+    { name: "sku", type: "string", source: "SKU", evidence_ref: "Item register" },
+    { name: "quantity", type: "integer", aliases: ["Ordered"], unit: "items" }
+  ],
+  business_keys: ["sku"],
+  exclusions: [{ source: "Received", reason: "Unverified heading" }],
+  controls: [{ field: "quantity", expected: "5" }]
+}
+const draft = await review({ operation: "propose", source_id: sample.source_id, target })
+const check = await review({ operation: "dry_run", proposal_id: draft.proposal_id })
+```
+
+Check `draft.matches` for source locations, types, units and key choices. `check.controls` shows an actual total of 7 against the expected 5. Both rows are held. When competing headings or missing fields prevent a contract from compiling, the result shows the unresolved questions and zero rows evaluated.
+
+The engine considers output names and supplied aliases, ignoring case, whitespace, underscores and hyphens. To confirm a critical mapping, supply an exact `source` and an independent `evidence_ref`. This applies to keys, control fields and filters, grouped fields, sums, units, allowed-value lists, and fields marked `critical: true`. Verify the reference yourself. A balanced total alone cannot establish which account a row belongs to.
+
+## 3. Revise and compare
+
+```js
+const correction = await review({
+  operation: "revise",
+  run_id: check.run_id,
+  reason: "The receiving log counts arrivals",
+  target: {
+    ...check.target,
+    version: "receipts-2",
+    fields: [
+      target.fields[0],
+      { name: "quantity", type: "integer", source: "Received",
+        unit: "items", evidence_ref: "Receiving log column definitions" }
+    ],
+    exclusions: [{ source: "Ordered", reason: "Requested quantity only" }]
+  }
+})
+const verified = await review({ operation: "dry_run", proposal_id: correction.proposal_id })
+```
+
+Compare `verified.previous` with the current totals, controls and held rows. The corrected dry run shows five items, zero held rows and an `eligible` status. Review up to 50 entries per list and check the counts for omitted details. A row-specific failure identifies the affected rows and withholds the entire output.
+
+For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a workbook, [assign every sheet a role](https://docs.recoupable.dev/api-reference/ingestion/operate) and reconcile against independent control cells. Use account-specific controls or authorized identifier lists when assignments matter.
+
+## 4. Record the decision and replay
+
+Only a person or agent authorized to approve this particular mapping should run the next step. Stop if any question is unresolved. Never generate an approval from a score or a passing total.
+
+```js
+const accepted = await review({
+  operation: "accept",
+  run_id: verified.run_id,
+  reason: "Checked the item register, receiving log and count"
+})
+const result = await review({ operation: "replay", acceptance_id: accepted.acceptance_id })
+```
+
+Retain the acceptance ID, actor, scope, version and contract digest. For another delivery, inspect it and pass the new `source_id` to `replay` with the same acceptance ID. The engine reuses the frozen contract without a model. If the layout changes, review the reported `drift` and `questions`. Revise from the held replay's `run_id` using its returned target. Earlier approvals stay intact.
+
+## 5. Import separately
+
+Only a `ready` replay can supply a reviewed source. When you have permission to import, submit the exact returned contract and replay ID.
+
+```js
+const job = await ingestion({
+  ...scope,
+  action: "create",
+  idempotency_key: "receipts-example-2",
+  source: { kind: "reviewed", run_id: result.run_id },
+  contract: result.contract
+})
+```
+
+Use a new key for a changed input or contract. Retry the same submission with the same key. [Read the completed job](https://docs.recoupable.dev/api-reference/ingestion/read) and compare the source, contract and gold digests against the replay. A ready organization import can write dataset rows. External delivery requires a separate selection and approval.
+
+
 # Ingestion request reference
 
 Source: https://docs.recoupable.dev/api-reference/ingestion/operate
@@ -38813,6 +38928,9 @@ Submit a versioned import, read private artifacts, browse organization datasets,
 Start with [Import a file](https://docs.recoupable.dev/api-reference/ingestion/import-file) for a complete example. This reference covers source formats, workbook rules, and delivery.
 
 For an organization job, include the same `organization_id` on every ingestion request or MCP tool call.
+
+> **Note**
+> **Pending mapping review.** [Review an unfamiliar file](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) covers the proposed `mapping` action, allowed values and reviewed sources. Check the deployed tool's schema before use. Review operations share a limit of ten requests per minute per account and scope.
 
 ## Source files and limits
 
@@ -38886,7 +39004,7 @@ This operation requires one of the security alternatives in the specification be
       "post": {
         "summary": "Process private data",
         "operationId": "operateIngestion",
-        "description": "Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations. Delegated OAuth excludes this tool.",
+        "description": "Submit a versioned import, read private artifacts, browse organization datasets, or explicitly deliver one ready output. Standard authenticated MCP uses the same operations. Delegated OAuth excludes this tool. Pending additions include the mapping review action, allowed values and reviewed sources. Check deployed tool discovery before using them.",
         "security": [
           {
             "apiKeyAuth": []
@@ -38921,6 +39039,9 @@ This operation requires one of the security alternatives in the specification be
                   },
                   {
                     "$ref": "#/components/schemas/Records"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Mapping"
                   }
                 ]
               },
@@ -38963,7 +39084,7 @@ This operation requires one of the security alternatives in the specification be
         },
         "responses": {
           "200": {
-            "description": "The selected read, catalog query or delivery completed.",
+            "description": "The selected read, catalog query, delivery or pending mapping review step completed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -38979,6 +39100,9 @@ This operation requires one of the security alternatives in the specification be
                     },
                     {
                       "$ref": "#/components/schemas/DeliveryResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MappingResult"
                     }
                   ]
                 }
@@ -39026,7 +39150,7 @@ This operation requires one of the security alternatives in the specification be
             }
           },
           "404": {
-            "description": "The scoped job or artifact could not be found.",
+            "description": "The scoped job, artifact or mapping record could not be found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -39036,7 +39160,7 @@ This operation requires one of the security alternatives in the specification be
             }
           },
           "409": {
-            "description": "The selected version, idempotency key, or artifact conflicts with stored state.",
+            "description": "The selected version, idempotency key, or artifact conflicts with stored state. A mapping may also be ineligible, have a conflicting version or differ from the approved replay.",
             "content": {
               "application/json": {
                 "schema": {
@@ -39102,7 +39226,14 @@ This operation requires one of the security alternatives in the specification be
             "pattern": "^[A-Za-z0-9._:-]+$"
           },
           "source": {
-            "$ref": "#/components/schemas/Source"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Source"
+              },
+              {
+                "$ref": "#/components/schemas/ReviewedSource"
+              }
+            ]
           },
           "contract": {
             "$ref": "#/components/schemas/Contract"
@@ -39300,6 +39431,188 @@ This operation requires one of the security alternatives in the specification be
         ],
         "additionalProperties": false
       },
+      "Mapping": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "const": "mapping"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "request": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "inspect"
+                  },
+                  "source": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Source"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "const": "job"
+                          },
+                          "job_id": {
+                            "$ref": "#/components/schemas/MappingId"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "job_id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "layout": {
+                    "type": "object",
+                    "properties": {
+                      "header_row": {
+                        "$ref": "#/components/schemas/Contract/properties/header_row"
+                      },
+                      "delimiter": {
+                        "$ref": "#/components/schemas/Contract/properties/delimiter"
+                      },
+                      "records_path": {
+                        "$ref": "#/components/schemas/Contract/properties/records_path"
+                      },
+                      "text_table": {
+                        "$ref": "#/components/schemas/Contract/properties/text_table"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "operation",
+                  "source"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "propose"
+                  },
+                  "source_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  },
+                  "target": {
+                    "$ref": "#/components/schemas/MappingTarget"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "source_id",
+                  "target"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "dry_run"
+                  },
+                  "proposal_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "proposal_id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "revise"
+                  },
+                  "run_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  },
+                  "target": {
+                    "$ref": "#/components/schemas/MappingTarget"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "run_id",
+                  "target",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "accept"
+                  },
+                  "run_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "run_id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "operation": {
+                    "const": "replay"
+                  },
+                  "acceptance_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  },
+                  "source_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  }
+                },
+                "required": [
+                  "operation",
+                  "acceptance_id"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "request"
+        ],
+        "additionalProperties": false,
+        "x-recoup-availability": "pending",
+        "description": "Pending. Inspect, propose, dry-run and explicitly accept or revise a private mapping. Replay never starts an import. Keep the organization scope on every request. The authenticated actor is recorded by the service."
+      },
       "Job": {
         "type": "object",
         "required": [
@@ -39334,7 +39647,7 @@ This operation requires one of the security alternatives in the specification be
           "contract_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$",
-            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field."
+            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field. Pending reviewed-source imports also include this field on completion."
           },
           "silver_sha256": {
             "type": "string",
@@ -39572,6 +39885,479 @@ This operation requires one of the security alternatives in the specification be
         ],
         "additionalProperties": false
       },
+      "MappingResult": {
+        "x-recoup-availability": "pending",
+        "description": "Pending. Private review receipts include bounded evidence. Held or rejected runs never return gold. Only an eligible dry run can be accepted. Only a ready replay can be used as a reviewed source.",
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "inspect"
+                ]
+              },
+              "scope": {
+                "type": "string"
+              },
+              "source_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "source_sha256": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "format": {
+                "$ref": "#/components/schemas/SourceFormat"
+              },
+              "tables": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingTable"
+                },
+                "maxItems": 100
+              },
+              "job": {
+                "type": "object",
+                "properties": {
+                  "job_id": {
+                    "$ref": "#/components/schemas/MappingId"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "queued",
+                      "ready",
+                      "held",
+                      "rejected"
+                    ]
+                  },
+                  "contract": {
+                    "$ref": "#/components/schemas/Contract"
+                  },
+                  "controls": {
+                    "$ref": "#/components/schemas/Job/properties/controls"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "code"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "row": {
+                          "type": "integer"
+                        },
+                        "field": {
+                          "type": "string"
+                        },
+                        "source_sheet": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "maxItems": 50
+                  },
+                  "issue_count": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "job_id",
+                  "status",
+                  "contract",
+                  "controls",
+                  "issues",
+                  "issue_count"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "operation",
+              "scope",
+              "source_id",
+              "source_sha256",
+              "format",
+              "tables"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "propose",
+                  "revise"
+                ]
+              },
+              "scope": {
+                "type": "string"
+              },
+              "source_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "proposal_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "propose",
+                  "revise"
+                ]
+              },
+              "actor": {
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/components/schemas/MappingTarget"
+              },
+              "contract": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Contract"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "tables": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingTable"
+                },
+                "maxItems": 100
+              },
+              "matches": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingMatch"
+                },
+                "maxItems": 100
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingQuestion"
+                },
+                "maxItems": 50
+              },
+              "question_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "parent_run_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "operation",
+              "scope",
+              "source_id",
+              "proposal_id",
+              "decision",
+              "actor",
+              "target",
+              "contract",
+              "tables",
+              "matches",
+              "questions",
+              "question_count"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "dry_run",
+                  "replay"
+                ]
+              },
+              "scope": {
+                "type": "string"
+              },
+              "source_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "run_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "proposal_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "target": {
+                "$ref": "#/components/schemas/MappingTarget"
+              },
+              "contract": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Contract"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "source_sha256": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "eligible",
+                  "ready",
+                  "held",
+                  "rejected"
+                ]
+              },
+              "rows_read": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rows_held": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "totals": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "controls": {
+                "$ref": "#/components/schemas/Job/properties/controls"
+              },
+              "questions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingQuestion"
+                },
+                "maxItems": 50
+              },
+              "question_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "code"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "row": {
+                      "type": "integer"
+                    },
+                    "field": {
+                      "type": "string"
+                    },
+                    "source_sheet": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "maxItems": 50
+              },
+              "issue_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "drift": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MappingQuestion"
+                },
+                "maxItems": 50
+              },
+              "drift_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dispositions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "source_row": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "source_sheet": {
+                      "type": "string"
+                    },
+                    "source_page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "held",
+                        "valid"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "source_row",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                },
+                "maxItems": 50
+              },
+              "dispositions_truncated": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "previous": {
+                "type": "object",
+                "properties": {
+                  "rows_read": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "rows_held": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "totals": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "controls": {
+                    "$ref": "#/components/schemas/Job/properties/controls"
+                  }
+                },
+                "required": [
+                  "rows_read",
+                  "rows_held",
+                  "totals",
+                  "controls"
+                ],
+                "additionalProperties": false
+              },
+              "acceptance_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "engine_version": {
+                "type": "string"
+              },
+              "contract_sha256": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "gold_sha256": {
+                "$ref": "#/components/schemas/MappingId"
+              }
+            },
+            "required": [
+              "operation",
+              "scope",
+              "source_id",
+              "run_id",
+              "proposal_id",
+              "target",
+              "contract",
+              "source_sha256",
+              "status",
+              "rows_read",
+              "rows_held",
+              "totals",
+              "controls",
+              "questions",
+              "question_count",
+              "issues",
+              "issue_count",
+              "drift",
+              "drift_count",
+              "dispositions",
+              "dispositions_truncated"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "accept"
+                ]
+              },
+              "scope": {
+                "type": "string"
+              },
+              "source_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "acceptance_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "proposal_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "run_id": {
+                "$ref": "#/components/schemas/MappingId"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "decision": {
+                "const": "accept"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500,
+                "pattern": "\\S"
+              },
+              "version": {
+                "type": "string"
+              },
+              "engine_version": {
+                "type": "string"
+              },
+              "contract_sha256": {
+                "$ref": "#/components/schemas/MappingId"
+              }
+            },
+            "required": [
+              "operation",
+              "scope",
+              "source_id",
+              "acceptance_id",
+              "proposal_id",
+              "run_id",
+              "actor",
+              "decision",
+              "reason",
+              "version",
+              "engine_version",
+              "contract_sha256"
+            ]
+          }
+        ]
+      },
       "Error": {
         "type": "object",
         "required": [
@@ -39634,6 +40420,24 @@ This operation requires one of the security alternatives in the specification be
             "additionalProperties": false
           }
         ]
+      },
+      "ReviewedSource": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "reviewed"
+          },
+          "run_id": {
+            "$ref": "#/components/schemas/MappingId"
+          }
+        },
+        "required": [
+          "kind",
+          "run_id"
+        ],
+        "additionalProperties": false,
+        "x-recoup-availability": "pending",
+        "description": "Pending. Use the run_id of a ready replay and its exact returned contract. The original is reused without reacquiring a connector."
       },
       "Contract": {
         "type": "object",
@@ -39824,6 +40628,80 @@ This operation requires one of the security alternatives in the specification be
           }
         ]
       },
+      "MappingId": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$",
+        "description": "Immutable identifier within the authenticated scope."
+      },
+      "MappingTarget": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "$ref": "#/components/schemas/Contract/properties/version"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MappingField"
+            },
+            "maxItems": 100,
+            "minItems": 1
+          },
+          "business_keys": {
+            "$ref": "#/components/schemas/Contract/properties/business_keys"
+          },
+          "controls": {
+            "$ref": "#/components/schemas/Contract/properties/controls"
+          },
+          "aggregate": {
+            "$ref": "#/components/schemas/Contract/properties/aggregate"
+          },
+          "workbook": {
+            "$ref": "#/components/schemas/Contract/properties/workbook"
+          },
+          "header_row": {
+            "$ref": "#/components/schemas/Contract/properties/header_row"
+          },
+          "delimiter": {
+            "$ref": "#/components/schemas/Contract/properties/delimiter"
+          },
+          "records_path": {
+            "$ref": "#/components/schemas/Contract/properties/records_path"
+          },
+          "text_table": {
+            "$ref": "#/components/schemas/Contract/properties/text_table"
+          },
+          "exclusions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "$ref": "#/components/schemas/Field/properties/source"
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "source",
+                "reason"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "version",
+          "fields"
+        ],
+        "additionalProperties": false,
+        "description": "Describe the desired schema. The core validates any proposed executable contract, including its references, workbook coverage and controls."
+      },
       "SourceFormat": {
         "type": "string",
         "enum": [
@@ -39834,6 +40712,165 @@ This operation requires one of the security alternatives in the specification be
           "xlsx",
           "pdf"
         ]
+      },
+      "MappingTable": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100
+          },
+          "issue": {
+            "type": "string"
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "page": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "cells": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "maxItems": 100
+                },
+                "clipped": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "row",
+                "cells",
+                "clipped"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 5
+          }
+        },
+        "required": [
+          "headers",
+          "samples"
+        ],
+        "additionalProperties": false
+      },
+      "MappingMatch": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Field/properties/type"
+          },
+          "key": {
+            "type": "boolean"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "evidence_ref": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "explicit",
+              "name",
+              "alias"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source_sheet": {
+                  "type": "string"
+                },
+                "header_row": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "source": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "field",
+          "type",
+          "key",
+          "critical",
+          "candidates"
+        ],
+        "additionalProperties": false
+      },
+      "MappingQuestion": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "source_sheet": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "additionalProperties": false
       },
       "Field": {
         "type": "object",
@@ -39882,6 +40919,17 @@ This operation requires one of the security alternatives in the specification be
               ".",
               " "
             ]
+          },
+          "allowed_values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "x-recoup-availability": "pending",
+            "description": "Pending. Match every non-null normalized value exactly. An out-of-policy value holds the import and remains in silver for reconciliation."
           }
         },
         "required": [
@@ -40074,6 +41122,63 @@ This operation requires one of the security alternatives in the specification be
           }
         ]
       },
+      "MappingField": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/Field/properties/name"
+          },
+          "type": {
+            "$ref": "#/components/schemas/Field/properties/type"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Field/properties/source"
+          },
+          "nullable": {
+            "$ref": "#/components/schemas/Field/properties/nullable"
+          },
+          "trim": {
+            "$ref": "#/components/schemas/Field/properties/trim"
+          },
+          "decimal_separator": {
+            "$ref": "#/components/schemas/Field/properties/decimal_separator"
+          },
+          "thousands_separator": {
+            "$ref": "#/components/schemas/Field/properties/thousands_separator"
+          },
+          "allowed_values": {
+            "$ref": "#/components/schemas/Field/properties/allowed_values"
+          },
+          "aliases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field/properties/source"
+            },
+            "maxItems": 20
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "\\S"
+          },
+          "critical": {
+            "type": "boolean"
+          },
+          "evidence_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "additionalProperties": false,
+        "description": "Specify an exact source or propose a name and optional aliases. Critical fields require an exact source and an independent evidence reference for acceptance."
+      },
       "CellCheck": {
         "type": "object",
         "properties": {
@@ -40156,6 +41261,8 @@ Add `stage` to the GET request. Omit `action` when reading a job or artifact.
 | `gold` | The validated rows for a `ready` job. Monetary decimals and identifiers remain strings to preserve subcent precision and leading zeros. |
 
 For a completed version 2 workbook, save `source_sha256`, `contract_sha256`, and `engine_version`. These identify the file bytes, mapping, and engine that produced the output. Editing the mapping changes its hash even if you keep the same version label.
+
+The pending [mapping review flow](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) also includes the contract digest for completed reviewed-source imports. Use the original job ID to inspect a held import and preserve its receipt when you submit a correction.
 
 ## Browse organization datasets
 
@@ -40451,7 +41558,7 @@ This operation requires one of the security alternatives in the specification be
           "contract_sha256": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$",
-            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field."
+            "description": "SHA-256 of the validated, canonical contract including defaults. Version 2 workbook completion receipts include this field. Pending reviewed-source imports also include this field on completion."
           },
           "silver_sha256": {
             "type": "string",
