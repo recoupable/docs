@@ -1916,7 +1916,8 @@
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "maxLength": 200
                   },
                   "maxItems": 100
                 },
@@ -2264,6 +2265,7 @@
                 "$ref": "#/components/schemas/MappingTarget"
               },
               "contract": {
+                "description": "Every replay and every eligible dry run returns the exact contract object. A dry run can return null when the proposal could not compile.",
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/Contract"
@@ -2354,6 +2356,7 @@
               },
               "dispositions": {
                 "type": "array",
+                "description": "Held rows appear first. The limit applies after ordering.",
                 "items": {
                   "type": "object",
                   "properties": {

@@ -49,12 +49,18 @@ test("describes explicit single-sheet and literal decisions and the ready replay
   expect(schemas.MappingField.not.required).toEqual(["source", "constant"]);
   expect(schemas.MappingMatch.properties.basis.enum).toContain("constant");
   const run = schemas.MappingResult.oneOf.find((entry: { properties: { run_id?: unknown, dispositions?: unknown } }) => entry.properties.dispositions);
+  expect(schemas.MappingTable.properties.samples.items.properties.cells.items.maxLength).toBe(200);
+  expect(run.properties.dispositions.description).toContain("Held rows appear first");
   expect(run.allOf).toContainEqual(expect.objectContaining({
     if: { properties: { status: { const: "ready" } } },
     then: expect.objectContaining({
       properties: { operation: { const: "replay" }, contract: { $ref: "#/components/schemas/Contract" } },
-      required: expect.arrayContaining(["acceptance_id", "contract_sha256", "gold_sha256"]),
+      required: expect.arrayContaining(["acceptance_id", "engine_version", "contract_sha256", "gold_sha256"]),
     }),
+  }));
+  expect(run.allOf).toContainEqual(expect.objectContaining({
+    if: { properties: { operation: { const: "replay" } } },
+    then: expect.objectContaining({ properties: { contract: { $ref: "#/components/schemas/Contract" } } }),
   }));
   const text = source(guide + ".mdx");
   expect(text).toContain("dispositions_truncated");
