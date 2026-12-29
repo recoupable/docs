@@ -10,6 +10,8 @@ const guide = "api-reference/ingestion/review-mapping";
 test("marks review as pending without changing existing ingestion availability", () => {
   expect(post["x-recoup-availability"]).toBeUndefined();
   expect(schemas.Mapping["x-recoup-availability"]).toBe("pending");
+  expect(schemas.Mapping["x-recoup-max-review-record-bytes"]).toBe(2 * 1024 * 1024);
+  expect(schemas.Mapping.description).toContain("stored UTF-8 JSON review record");
   expect(schemas.ReviewedSource["x-recoup-availability"]).toBe("pending");
   expect(schemas.Field.properties.allowed_values["x-recoup-availability"]).toBe("pending");
   expect(post.requestBody.content["application/json"].schema.oneOf).toContainEqual({

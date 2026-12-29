@@ -1879,7 +1879,8 @@
         ],
         "additionalProperties": false,
         "x-recoup-availability": "pending",
-        "description": "Pending. Inspect, propose, dry-run and explicitly accept or revise a private mapping. Replay never starts an import. Keep the organization scope on every request. The authenticated actor is recorded by the service."
+        "x-recoup-max-review-record-bytes": 2097152,
+        "description": "Pending. Inspect, propose, dry-run and explicitly accept or revise a private mapping. Replay never starts an import. Keep the organization scope on every request. The authenticated actor is recorded by the service. Each stored UTF-8 JSON review record is limited to 2 MiB (2,097,152 bytes), including the schema version, scope, kind and value. A proposal includes the target, compiled contract and supporting evidence in that total. Request and source file limits apply separately."
       },
       "MappingTable": {
         "type": "object",
