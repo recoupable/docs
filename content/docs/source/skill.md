@@ -29,6 +29,8 @@ Keep credentials in environment variables or a secret store. Never print them.
 
 ## Common flows
 
+- [Review an unfamiliar file](https://docs.recoupable.dev/api-reference/ingestion/review-mapping.md) describes pending mapping review. MCP clients should check `tools/list` for the `ingestion` tool and `mapping` action. API and CLI clients should confirm that their deployed API supports the action on `POST /api/ingestion`. Require explicit authority before accepting a mapping or importing data.
+
 - Artists: `GET /api/artists` lists the roster. Content calls take the artist's `account_id` as `artist_account_id`.
 - Content: `POST /api/content/create` returns `runIds`. Poll each with `GET /api/tasks/runs` until it reaches a terminal status.
 - Release packs: [Read the guide](https://docs.recoupable.dev/release-packs.md). Pending API #1288 adds configured-model choices and assessments, not alternative routing or execution permission; its recorded analysis restriction blocks fresh generation.
