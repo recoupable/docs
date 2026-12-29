@@ -1588,6 +1588,9 @@
             "minLength": 1,
             "maxLength": 500,
             "pattern": "\\S"
+          },
+          "constant": {
+            "$ref": "#/components/schemas/Field/properties/constant"
           }
         },
         "required": [
@@ -1595,7 +1598,25 @@
           "type"
         ],
         "additionalProperties": false,
-        "description": "Specify an exact source or propose a name and optional aliases. Critical fields require an exact source and an independent evidence reference for acceptance."
+        "description": "Supply an exact source, a literal constant, or neither to request a name or alias match. Constants cannot use aliases. All constants and critical source mappings need independent evidence before acceptance.",
+        "not": {
+          "required": [
+            "source",
+            "constant"
+          ]
+        },
+        "if": {
+          "required": [
+            "constant"
+          ]
+        },
+        "then": {
+          "properties": {
+            "aliases": {
+              "maxItems": 0
+            }
+          }
+        }
       },
       "MappingTarget": {
         "type": "object",
@@ -1657,6 +1678,9 @@
               "additionalProperties": false
             },
             "maxItems": 100
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/Contract/properties/sheet"
           }
         },
         "required": [
@@ -1664,7 +1688,13 @@
           "fields"
         ],
         "additionalProperties": false,
-        "description": "Describe the desired schema. The core validates any proposed executable contract, including its references, workbook coverage and controls."
+        "description": "Describe the desired schema. Select a single sheet by name or use workbook for complete multi-sheet coverage. The core validates field references, controls and every executable contract.",
+        "not": {
+          "required": [
+            "sheet",
+            "workbook"
+          ]
+        }
       },
       "Mapping": {
         "type": "object",
@@ -1721,6 +1751,9 @@
                       },
                       "text_table": {
                         "$ref": "#/components/schemas/Contract/properties/text_table"
+                      },
+                      "sheet": {
+                        "$ref": "#/components/schemas/Contract/properties/sheet"
                       }
                     },
                     "additionalProperties": false
@@ -1966,7 +1999,8 @@
             "enum": [
               "explicit",
               "name",
-              "alias"
+              "alias",
+              "constant"
             ]
           },
           "candidates": {
@@ -1996,6 +2030,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "constant": {
+            "$ref": "#/components/schemas/Field/properties/constant"
           }
         },
         "required": [
@@ -2415,6 +2452,77 @@
               "drift_count",
               "dispositions",
               "dispositions_truncated"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "ready"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "operation": {
+                      "const": "replay"
+                    },
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "acceptance_id",
+                    "engine_version",
+                    "contract_sha256",
+                    "gold_sha256"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "eligible"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "operation": {
+                      "const": "dry_run"
+                    },
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "engine_version",
+                    "contract_sha256"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "const": "replay"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "acceptance_id",
+                    "engine_version",
+                    "contract_sha256"
+                  ]
+                }
+              }
             ]
           },
           {

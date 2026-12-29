@@ -4,7 +4,7 @@ description: "Pending mapping review flow for private ingestion. Inspect a sampl
 ---
 
 <Warning>
-**Pending availability.** Before using this flow, check that the standard `ingestion` MCP tool lists `mapping` as an action in `tools/list`. The existing [explicit import](/api-reference/ingestion/import-file) remains available separately. The examples below use synthetic data.
+**Pending availability.** MCP clients should check that the standard `ingestion` tool lists `mapping` in `tools/list`. For HTTP or CLI use, confirm support for the action in the deployed API schema or release notes. The existing [explicit import](/api-reference/ingestion/import-file) remains available separately. The examples below use synthetic data.
 </Warning>
 
 A warehouse file lists both **Ordered** and **Received**. Seven items were ordered, but the receiving log confirms only five arrived. A mapping that mistakes orders for arrivals would overstate stock. Use the dry run to catch that error before importing anything.
@@ -77,9 +77,13 @@ const correction = await review({
 const verified = await review({ operation: "dry_run", proposal_id: correction.proposal_id })
 ```
 
-Compare `verified.previous` with the current totals, controls and held rows. The corrected dry run shows five items, zero held rows and an `eligible` status. Review up to 50 entries per list and check the counts for omitted details. A row-specific failure identifies the affected rows and withholds the entire output.
+Compare `verified.previous` with the current totals, controls and held rows. The corrected dry run shows five items, zero held rows and an `eligible` status. A row-specific failure identifies the affected rows and withholds the entire output.
 
-For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a workbook, [assign every sheet a role](/api-reference/ingestion/operate) and reconcile against independent control cells. Use account-specific controls or authorized identifier lists when assignments matter.
+Each of `questions`, `issues`, `drift` and `dispositions` shows at most 50 entries. Check `question_count`, `issue_count` and `drift_count` for the totals and `dispositions_truncated` for the number omitted. Held rows appear first. A proposal can include up to 100 tables, 100 field matches and 100 controls. Each table samples up to five rows, with cells clipped at 200 Unicode code points.
+
+For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a literal value shared by all rows, supply `constant` with an independent `evidence_ref` and omit the source and aliases. A missing source and constant requests a name or alias match.
+
+For a one-sheet workbook, use `sheet` with the exact worksheet name and optional `header_row`. For multiple sheets, use `workbook` to [assign every sheet a role](/api-reference/ingestion/operate) and reconcile against independent control cells. Any extra worksheet requires review. Use account-specific controls or authorized identifier lists when assignments matter.
 
 ## 4. Record the decision and replay
 

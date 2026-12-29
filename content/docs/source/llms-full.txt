@@ -38811,7 +38811,7 @@ Source: https://docs.recoupable.dev/api-reference/ingestion/review-mapping
 Pending mapping review flow for private ingestion. Inspect a sample, test a proposed mapping, correct held rows and replay an accepted version.
 
 > **Warning**
-> **Pending availability.** Before using this flow, check that the standard `ingestion` MCP tool lists `mapping` as an action in `tools/list`. The existing [explicit import](https://docs.recoupable.dev/api-reference/ingestion/import-file) remains available separately. The examples below use synthetic data.
+> **Pending availability.** MCP clients should check that the standard `ingestion` tool lists `mapping` in `tools/list`. For HTTP or CLI use, confirm support for the action in the deployed API schema or release notes. The existing [explicit import](https://docs.recoupable.dev/api-reference/ingestion/import-file) remains available separately. The examples below use synthetic data.
 
 A warehouse file lists both **Ordered** and **Received**. Seven items were ordered, but the receiving log confirms only five arrived. A mapping that mistakes orders for arrivals would overstate stock. Use the dry run to catch that error before importing anything.
 
@@ -38883,9 +38883,13 @@ const correction = await review({
 const verified = await review({ operation: "dry_run", proposal_id: correction.proposal_id })
 ```
 
-Compare `verified.previous` with the current totals, controls and held rows. The corrected dry run shows five items, zero held rows and an `eligible` status. Review up to 50 entries per list and check the counts for omitted details. A row-specific failure identifies the affected rows and withholds the entire output.
+Compare `verified.previous` with the current totals, controls and held rows. The corrected dry run shows five items, zero held rows and an `eligible` status. A row-specific failure identifies the affected rows and withholds the entire output.
 
-For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a workbook, [assign every sheet a role](https://docs.recoupable.dev/api-reference/ingestion/operate) and reconcile against independent control cells. Use account-specific controls or authorized identifier lists when assignments matter.
+Each of `questions`, `issues`, `drift` and `dispositions` shows at most 50 entries. Check `question_count`, `issue_count` and `drift_count` for the totals and `dispositions_truncated` for the number omitted. Held rows appear first. A proposal can include up to 100 tables, 100 field matches and 100 controls. Each table samples up to five rows, with cells clipped at 200 Unicode code points.
+
+For an exact list of permitted values, use `allowed_values` on a field. This checks every non-null normalized string, including rows outside the sample. For a literal value shared by all rows, supply `constant` with an independent `evidence_ref` and omit the source and aliases. A missing source and constant requests a name or alias match.
+
+For a one-sheet workbook, use `sheet` with the exact worksheet name and optional `header_row`. For multiple sheets, use `workbook` to [assign every sheet a role](https://docs.recoupable.dev/api-reference/ingestion/operate) and reconcile against independent control cells. Any extra worksheet requires review. Use account-specific controls or authorized identifier lists when assignments matter.
 
 ## 4. Record the decision and replay
 
@@ -38930,7 +38934,7 @@ Start with [Import a file](https://docs.recoupable.dev/api-reference/ingestion/i
 For an organization job, include the same `organization_id` on every ingestion request or MCP tool call.
 
 > **Note**
-> **Pending mapping review.** [Review an unfamiliar file](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) covers the proposed `mapping` action, allowed values and reviewed sources. Check the deployed tool's schema before use. Review operations share a limit of ten requests per minute per account and scope.
+> **Pending mapping review.** [Review an unfamiliar file](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) covers the proposed `mapping` action, allowed values and reviewed sources. Check availability on your deployment before use. Respect rate limits across review steps.
 
 ## Source files and limits
 
@@ -39486,6 +39490,9 @@ This operation requires one of the security alternatives in the specification be
                       },
                       "text_table": {
                         "$ref": "#/components/schemas/Contract/properties/text_table"
+                      },
+                      "sheet": {
+                        "$ref": "#/components/schemas/Contract/properties/sheet"
                       }
                     },
                     "additionalProperties": false
@@ -40293,6 +40300,77 @@ This operation requires one of the security alternatives in the specification be
               "drift_count",
               "dispositions",
               "dispositions_truncated"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "ready"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "operation": {
+                      "const": "replay"
+                    },
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "acceptance_id",
+                    "engine_version",
+                    "contract_sha256",
+                    "gold_sha256"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "status": {
+                      "const": "eligible"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "operation": {
+                      "const": "dry_run"
+                    },
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "engine_version",
+                    "contract_sha256"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "const": "replay"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "contract": {
+                      "$ref": "#/components/schemas/Contract"
+                    }
+                  },
+                  "required": [
+                    "acceptance_id",
+                    "engine_version",
+                    "contract_sha256"
+                  ]
+                }
+              }
             ]
           },
           {
@@ -40693,6 +40771,9 @@ This operation requires one of the security alternatives in the specification be
               "additionalProperties": false
             },
             "maxItems": 100
+          },
+          "sheet": {
+            "$ref": "#/components/schemas/Contract/properties/sheet"
           }
         },
         "required": [
@@ -40700,7 +40781,13 @@ This operation requires one of the security alternatives in the specification be
           "fields"
         ],
         "additionalProperties": false,
-        "description": "Describe the desired schema. The core validates any proposed executable contract, including its references, workbook coverage and controls."
+        "description": "Describe the desired schema. Select a single sheet by name or use workbook for complete multi-sheet coverage. The core validates field references, controls and every executable contract.",
+        "not": {
+          "required": [
+            "sheet",
+            "workbook"
+          ]
+        }
       },
       "SourceFormat": {
         "type": "string",
@@ -40801,7 +40888,8 @@ This operation requires one of the security alternatives in the specification be
             "enum": [
               "explicit",
               "name",
-              "alias"
+              "alias",
+              "constant"
             ]
           },
           "candidates": {
@@ -40831,6 +40919,9 @@ This operation requires one of the security alternatives in the specification be
               ],
               "additionalProperties": false
             }
+          },
+          "constant": {
+            "$ref": "#/components/schemas/Field/properties/constant"
           }
         },
         "required": [
@@ -41170,6 +41261,9 @@ This operation requires one of the security alternatives in the specification be
             "minLength": 1,
             "maxLength": 500,
             "pattern": "\\S"
+          },
+          "constant": {
+            "$ref": "#/components/schemas/Field/properties/constant"
           }
         },
         "required": [
@@ -41177,7 +41271,25 @@ This operation requires one of the security alternatives in the specification be
           "type"
         ],
         "additionalProperties": false,
-        "description": "Specify an exact source or propose a name and optional aliases. Critical fields require an exact source and an independent evidence reference for acceptance."
+        "description": "Supply an exact source, a literal constant, or neither to request a name or alias match. Constants cannot use aliases. All constants and critical source mappings need independent evidence before acceptance.",
+        "not": {
+          "required": [
+            "source",
+            "constant"
+          ]
+        },
+        "if": {
+          "required": [
+            "constant"
+          ]
+        },
+        "then": {
+          "properties": {
+            "aliases": {
+              "maxItems": 0
+            }
+          }
+        }
       },
       "CellCheck": {
         "type": "object",
@@ -41262,7 +41374,7 @@ Add `stage` to the GET request. Omit `action` when reading a job or artifact.
 
 For a completed version 2 workbook, save `source_sha256`, `contract_sha256`, and `engine_version`. These identify the file bytes, mapping, and engine that produced the output. Editing the mapping changes its hash even if you keep the same version label.
 
-The pending [mapping review flow](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) also includes the contract digest for completed reviewed-source imports. Use the original job ID to inspect a held import and preserve its receipt when you submit a correction.
+The pending [mapping review flow](https://docs.recoupable.dev/api-reference/ingestion/review-mapping) also includes the contract digest for completed reviewed-source imports. Inspect a held import by its original `job_id`. After review and a ready replay, submit the correction with a new `idempotency_key`. Retain both job IDs to compare the results.
 
 ## Browse organization datasets
 

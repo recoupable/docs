@@ -41,3 +41,23 @@ test("agents can discover the pending review guide and verify its sample totals"
   expect(rows.reduce((n, row) => n + Number(row.split(",")[1]), 0)).toBe(7);
   expect(rows.reduce((n, row) => n + Number(row.split(",")[2]), 0)).toBe(5);
 });
+
+test("describes explicit single-sheet and literal decisions and the ready replay handoff", () => {
+  expect(schemas.MappingTarget.properties.sheet).toEqual({ $ref: "#/components/schemas/Contract/properties/sheet" });
+  expect(schemas.MappingTarget.not.required).toEqual(["sheet", "workbook"]);
+  expect(schemas.MappingField.properties.constant).toEqual({ $ref: "#/components/schemas/Field/properties/constant" });
+  expect(schemas.MappingField.not.required).toEqual(["source", "constant"]);
+  expect(schemas.MappingMatch.properties.basis.enum).toContain("constant");
+  const run = schemas.MappingResult.oneOf.find((entry: { properties: { run_id?: unknown, dispositions?: unknown } }) => entry.properties.dispositions);
+  expect(run.allOf).toContainEqual(expect.objectContaining({
+    if: { properties: { status: { const: "ready" } } },
+    then: expect.objectContaining({
+      properties: { operation: { const: "replay" }, contract: { $ref: "#/components/schemas/Contract" } },
+      required: expect.arrayContaining(["acceptance_id", "contract_sha256", "gold_sha256"]),
+    }),
+  }));
+  const text = source(guide + ".mdx");
+  expect(text).toContain("dispositions_truncated");
+  expect(text).toContain("question_count");
+  expect(text).toContain("idempotency_key");
+});
