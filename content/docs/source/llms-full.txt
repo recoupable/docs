@@ -84841,13 +84841,9 @@ Sites are ordered by most recently updated. A list returns at most 100 sites.
 
 Use `GET /api/sites/{id}`, or call MCP `get_site` with the `id`. Both return `{ site: ... }`, including the current `revision` that edits require.
 
-## Short list (pending)
+## Short list
 
-> **Warning**
-> Pending [API #1345](https://github.com/recoupable/api/pull/1345). Do not send
-> `view` until that release is verified. The current API rejects it.
-
-The pending release adds an optional short list without page code. Request it with `GET /api/sites?view=summary`, or call MCP `list_sites` with `view: "summary"`. A synthetic response:
+The API has an optional short list without page code. Request it with `GET /api/sites?view=summary`, or call MCP `list_sites` with `view: "summary"`. A synthetic response:
 
 ```json
 {
