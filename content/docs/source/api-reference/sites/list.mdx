@@ -1,0 +1,69 @@
+---
+title: "Listing sites"
+description: "List the sites in a workspace, then read one full site by ID."
+---
+
+List sites over HTTP or MCP. Both use the same operation and access checks. For creating, generating and publishing, see [Sites](/api-reference/sites/overview).
+
+## List full sites
+
+```bash
+curl https://api.recoupable.dev/api/sites \
+  -H "x-api-key: $RECOUP_API_KEY"
+```
+
+Over MCP, call `list_sites`. Both return `{ sites: [...] }`. Each item is the full site, including the page code in its draft and published snapshot.
+
+HTTP accepts exactly one of `x-api-key: YOUR_API_KEY` or `Authorization: Bearer YOUR_PRIVY_ACCESS_TOKEN`. MCP uses your authenticated connection. The account comes from authentication, so do not send an `account_id`.
+
+Two optional inputs choose which sites you get. Send them as query parameters over HTTP or as arguments over MCP:
+
+- `organizationId` selects a workspace you can access. Omit it for your own account's workspace.
+- `artistId` returns only that artist's sites within the selected workspace.
+
+Sites are ordered by most recently updated. A list returns at most 100 sites.
+
+## Read one full site
+
+Use `GET /api/sites/{id}`, or call MCP `get_site` with the `id`. Both return `{ site: ... }`, including the current `revision` that edits require.
+
+## Short list (pending)
+
+<Warning>
+  Pending [API #1345](https://github.com/recoupable/api/pull/1345). Do not send
+  `view` until that release is verified. The current API rejects it.
+</Warning>
+
+The pending release adds an optional short list without page code. Request it with `GET /api/sites?view=summary`, or call MCP `list_sites` with `view: "summary"`. A synthetic response:
+
+```json
+{
+  "sites": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Example release",
+      "assets": [{"url": "https://example.com/cover.webp", "type": "image"}],
+      "draft": {
+        "design": {
+          "background": "#112233",
+          "foreground": "#eeeeee",
+          "headline": "Play the maze"
+        }
+      },
+      "published": true,
+      "updated_at": "2026-01-15T12:00:00+00:00"
+    }
+  ]
+}
+```
+
+Each item has only these fields:
+
+- `id`, `name` and `updated_at` match the full site.
+- `assets` holds the first image, or is empty when the site has none.
+- `draft` holds three design values. A missing value is `null`. `draft` itself is `null` when all three are missing, so `null` does not prove that the site has no draft.
+- `published` is `true` or `false`, not the published snapshot.
+
+Authentication, workspace access, filters, order and the 100-site limit match the full list.
+
+The full list stays the default when `view` is omitted, so existing callers do not need to change. Any other `view` value returns 400 over HTTP and an error over MCP.
